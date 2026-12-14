@@ -10,6 +10,7 @@ import StationPrices from '@/components/StationPrices';
 import StationMiniMap from '@/components/StationMiniMap';
 import ShareButtons from '@/components/ShareButtons';
 import AffiliateBanners from '@/components/AffiliateBanners';
+import { vMiste, nazevSite, nazevStanice, jeNezavisla, odchylkaSite } from '@/lib/cz-lokality';
 
 export const revalidate = 21600;
 export const dynamicParams = true;
@@ -29,24 +30,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!station) return { title: 'Stanice nenalezena' };
   const p95 = station.price?.natural_95;
   const pNafta = station.price?.nafta;
-  const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
+  // Konkrétní cenu do titulku a popisu jen když je ověřená. Odhad podle značky
+  // není „aktuální cena“ a ve výsledcích Googlu se za ni vydávat nesmí.
+  const hasRealPrice = station.price?.source === 'mbenzin.cz';
+  const jmeno = `${nazevStanice(station.name)} ${station.city}`;
 
-  // Krátký cenový popis pro description (max ~80 znaků)
-  const priceStr = p95
+  const priceStr = !hasRealPrice ? '' : p95
     ? `Natural 95 ${formatPrice(p95)}${pNafta ? `, nafta ${formatPrice(pNafta)}` : ''}`
     : pNafta ? `Nafta ${formatPrice(pNafta)}` : '';
 
   const desc = priceStr
-    ? `Aktuální ceny paliv ${station.name} ${station.city} – ${priceStr}. Mapa, navigace a otevírací doba. ${station.brand} čerpací stanice.`
-    : `Čerpací stanice ${station.name} v ${station.city} – ceny benzínu a nafty dnes, mapa, GPS souřadnice, otevírací doba. ${station.brand}.`;
+    ? `${jmeno}: ${priceStr} (cena nahlášená řidiči). Mapa, navigace a otevírací doba.`
+    : `${nazevStanice(station.name)} ${vMiste(station.city)} (${jeNezavisla(station.brand) ? 'nezávislá stanice' : nazevSite(station.brand)}): mapa, navigace a GPS. Cenu tu zatím nikdo nenahlásil, můžete ji doplnit.`;
+
+  // layout.tsx přidává „ – BenzinMapa“ (13 znaků); celý titulek do 60 znaků.
+  const titleVariants = priceStr
+    ? [`${jmeno}: ceny benzínu a nafty dnes`, `${jmeno}: ceny paliv dnes`, jmeno]
+    : [`${jmeno}: mapa, navigace a ceny paliv`, `${jmeno}: mapa a ceny paliv`, jmeno];
+  const title = titleVariants.find(t => t.length <= 47) ?? jmeno;
 
   return {
-    title: `${station.name} ${station.city} – ceny benzínu a nafty dnes | BenzinMapa`,
-    description: desc.slice(0, 158),
+    title,
+    description: desc.length <= 160 ? desc : desc.slice(0, 159).trimEnd() + '…',
     alternates: { canonical: `https://benzinmapa.cz/stanice/${id}/` },
     openGraph: {
-      title: `${station.name} ${station.city} – ceny paliv`,
-      description: desc.slice(0, 155),
+      title,
+      description: desc.length <= 160 ? desc : desc.slice(0, 159).trimEnd() + '…',
       type: 'website',
       url: `https://benzinmapa.cz/stanice/${id}/`,
     },
@@ -103,7 +112,7 @@ export default async function StationPage({ params }: Props) {
       <BreadcrumbJsonLd items={[
         { name: 'BenzinMapa.cz', item: 'https://benzinmapa.cz/' },
         ...(cityExists ? [{ name: station.city, item: `https://benzinmapa.cz/mesto/${citySlug}/` }] : [{ name: station.city }]),
-        { name: `${station.name} – ceny paliv` },
+        { name: nazevStanice(station.name) },
       ]} />
 
       <div className="max-w-3xl mx-auto px-4 py-6">
@@ -117,7 +126,7 @@ export default async function StationPage({ params }: Props) {
             : <span>{station.city}</span>
           }
           <span>›</span>
-          <span className="text-gray-900 dark:text-white truncate max-w-[200px]">{station.name}</span>
+          <span className="text-gray-900 dark:text-white truncate max-w-[200px]">{nazevStanice(station.name)}</span>
         </nav>
 
         {/* Afiliate nabídky pro řidiče – nahoře na stránce */}
@@ -128,10 +137,10 @@ export default async function StationPage({ params }: Props) {
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div className="flex-1 min-w-0">
               <span className="inline-block text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 px-2.5 py-0.5 rounded-full uppercase tracking-wide mb-2">
-                {station.brand}
+                {nazevSite(station.brand)}
               </span>
               <h1 className="text-2xl font-black text-gray-900 dark:text-white leading-tight">
-                {station.name} – ceny benzínu a nafty {station.city}
+                {nazevStanice(station.name)} {vMiste(station.city)}: ceny benzínu a nafty
               </h1>
               <p className="text-gray-500 text-sm mt-1 flex items-center gap-1">
                 <MapPin size={13} /> {station.address}
@@ -239,14 +248,14 @@ export default async function StationPage({ params }: Props) {
                   Cena na této stanici není komunitně ověřená
                 </h2>
                 <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                  Pro stanici <strong>{station.name}</strong> v {station.city} zatím
+                  Pro stanici <strong>{nazevStanice(station.name)}</strong> {vMiste(station.city)} zatím
                   nikdo nenahlásil aktuální cenu. Zobrazený odhad počítáme z národního
-                  průměru a typické cenové odchylky sítě {station.brand}.
+                  průměru a typické cenové odchylky {odchylkaSite(station.brand)}.
                 </p>
                 <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mt-2">
                   <strong>Víte, kolik tu dnes stojí benzín nebo nafta?</strong>{' '}
                   Zadejte cenu výše (sekce „Nahlásit cenu") a pomozte ostatním řidičům
-                  v {station.city}.
+                  {' '}{vMiste(station.city)}.
                 </p>
               </div>
             </div>
@@ -258,12 +267,12 @@ export default async function StationPage({ params }: Props) {
           <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 mb-5 shadow-sm">
             <h2 className="text-base font-bold text-gray-900 dark:text-white mb-1 flex items-center gap-2">
               <CheckCircle2 className="text-green-600 dark:text-green-400" size={18} />
-              Stanice s ověřenou cenou v {station.city}
+              Stanice s ověřenou cenou {vMiste(station.city)}
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
               {hasRealPrice
-                ? `Další čerpací stanice v ${station.city} s aktuální cenou nahlášenou komunitou.`
-                : `Pokud potřebujete ověřenou cenu hned, podívejte se na nejbližší stanice v ${station.city}, kde komunita nahlásila aktuální údaje.`}
+                ? `Další čerpací stanice ${vMiste(station.city)} s aktuální cenou nahlášenou komunitou.`
+                : `Pokud potřebujete ověřenou cenu hned, podívejte se na nejbližší stanice ${vMiste(station.city)}, kde komunita nahlásila aktuální údaje.`}
             </p>
             <ul className="divide-y divide-gray-100 dark:divide-gray-700">
               {nearbyWithRealPrice.map(s => {
@@ -310,7 +319,7 @@ export default async function StationPage({ params }: Props) {
                 href={`/mesto/${citySlug}/`}
                 className="inline-flex items-center gap-1 mt-4 text-sm font-semibold text-green-700 dark:text-green-400 hover:underline"
               >
-                Všechny čerpací stanice v {station.city} →
+                Všechny čerpací stanice {vMiste(station.city)} →
               </Link>
             )}
           </section>
@@ -319,12 +328,13 @@ export default async function StationPage({ params }: Props) {
         {/* SEO textový obsah */}
         <section className="mt-6 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm">
           <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">
-            Čerpací stanice {station.name} v {station.city} – informace a ceny paliv
+            {nazevStanice(station.name) === 'Čerpací stanice' ? 'Čerpací stanice' : `Čerpací stanice ${nazevStanice(station.name)}`} {vMiste(station.city)}: informace a ceny paliv
           </h2>
 
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Čerpací stanice <strong>{station.name}</strong> se nachází na adrese {station.address} ve městě {station.city}
-            {station.region && station.region !== station.city ? ` (${station.region})` : ''}.
+            Čerpací stanice <strong>{nazevStanice(station.name)}</strong> leží {vMiste(station.city)}
+            {station.region && station.region !== station.city ? ` (${station.region})` : ''}
+            {station.address && !station.address.startsWith('GPS') ? `, adresa ${station.address}` : ''}.
             {station.opening_hours && station.opening_hours !== 'Ověřte na místě' && station.opening_hours !== 'Overtes na miste'
               ? ` Otevírací doba: ${station.opening_hours}.`
               : ' Otevírací dobu doporučujeme ověřit přímo na místě nebo na webu provozovatele.'
@@ -340,30 +350,32 @@ export default async function StationPage({ params }: Props) {
                   {station.price.lpg ? `, LPG – ${formatPrice(station.price.lpg)} Kč/l` : ''}.
                   {' '}Data jsou ověřena z komunitního zdroje a aktualizována každých 6 hodin.
                 </>
-              : `Ceny pohonných hmot na stanici ${station.name} jsou průběžně aktualizovány. Pokud znáte aktuální cenu, zadejte ji výše a pomozte ostatním řidičům v ${station.city}.`
+              : `Na této stanici zatím nemáme cenu nahlášenou řidiči. Zobrazený údaj je odhad podle sítě, ne cena ze stojanu. Pokud znáte dnešní cenu, zadejte ji výše a pomozte ostatním řidičům ${vMiste(station.city)}.`
             }
           </p>
 
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Stanici provozuje síť <strong>{station.brand}</strong>.
+            {jeNezavisla(station.brand)
+              ? <>Jde o <strong>nezávislou</strong> čerpací stanici (mimo velké sítě).</>
+              : <>Stanici provozuje síť <strong>{nazevSite(station.brand)}</strong>.</>}
             {station.services.length > 0
               ? ` Na stanici jsou k dispozici: ${station.services.map(s => ({ wc: 'WC', mycka: 'myčka aut', obcerstveni: 'občerstvení', lpg: 'LPG', cnr: 'CNG' }[s] ?? s)).join(', ')}.`
               : ''
             }
             {' '}GPS souřadnice stanice jsou {lat}°N, {lng}°E.
-            Navigaci na čerpací stanici {station.name} spustíte tlačítky Google Maps, Waze nebo Apple Maps výše.
+            Navigaci ke stanici spustíte tlačítky Google Maps, Waze nebo Apple Maps výše.
           </p>
 
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Ceny benzínu a nafty se v {station.city} pohybují v závislosti na světových cenách ropy a aktuálním kurzu koruny.
-            BenzinMapa sleduje ceny na více než 2 400 čerpacích stanicích v celé České republice a aktualizuje je třikrát denně.
+            Ceny benzínu a nafty se {vMiste(station.city)} pohybují v závislosti na světových cenách ropy a aktuálním kurzu koruny.
+            BenzinMapa eviduje přes 3 000 čerpacích stanic v celé České republice; ceny nahlášené řidiči mají přednost před odhadem.
             Nejlevnější benzín nebo naftu ve vašem okolí najdete pomocí interaktivní mapy a filtru na hlavní stránce.
           </p>
 
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
             {cityExists ? (
               <>
-                Srovnání cen všech čerpacích stanic v {station.city} najdete na stránce{' '}
+                Srovnání cen všech čerpacích stanic {vMiste(station.city)} najdete na stránce{' '}
                 <Link href={`/mesto/${citySlug}/`} className="text-green-700 dark:text-green-400 hover:underline">
                   ceny benzínu {station.city}
                 </Link>.{' '}
@@ -387,7 +399,7 @@ export default async function StationPage({ params }: Props) {
               href={`/mesto/${citySlug}/`}
               className="text-sm text-gray-500 hover:text-green-700 dark:text-gray-400"
             >
-              Všechny stanice v {station.city} →
+              Všechny stanice {vMiste(station.city)} →
             </Link>
           )}
         </div>

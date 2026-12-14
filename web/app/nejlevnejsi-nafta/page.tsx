@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const avg = stats?.averages.nafta;
   return {
-    title: `Nejlevnější nafta v ČR dnes – ${today} | BenzinMapa`,
+    title: `Nejlevnější nafta v ČR dnes – ${today}`,
     description: `Kde je dnes nejlevnější nafta v ČR?${avg ? ` Průměr dnes: ${formatPrice(avg)}/l.` : ''} Přehled ${stats?.total_stations ?? '2400'}+ čerpacích stanic, srovnání značek, regionální průměry. Aktualizováno každých 6 hodin.`,
     alternates: { canonical: 'https://benzinmapa.cz/nejlevnejsi-nafta/' },
     keywords: ['nejlevnější nafta', 'nafta cena dnes', 'nafta cena litr', 'levná nafta', 'nafta ČR dnes', 'ceny nafty čerpací stanice', 'kde natankovat naftu levně', 'nafta cena litr dnes'],

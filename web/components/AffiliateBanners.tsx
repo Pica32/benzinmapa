@@ -1,3 +1,4 @@
+import { zMista } from '@/lib/cz-lokality';
 import { ShieldCheck, Car, Gauge, FileSearch, Wrench, Wallet, BadgeCheck, ArrowRight } from 'lucide-react';
 
 /**
@@ -76,7 +77,7 @@ export default function AffiliateBanners({
     >
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-          {cityName ? `Než vyrazíte z ${cityName} – tipy pro řidiče` : 'Tipy pro řidiče'}
+          {cityName ? `Než vyrazíte ${zMista(cityName)}: tipy pro řidiče` : 'Tipy pro řidiče'}
         </h2>
         <span className="text-[10px] font-medium uppercase tracking-widest text-gray-400 border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5">
           Reklama

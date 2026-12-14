@@ -1,4 +1,5 @@
 import { StationWithPrice } from '@/types';
+import { vMiste, nazevSite, nazevStanice, jeNezavisla, jeKraj } from '@/lib/cz-lokality';
 
 export function BreadcrumbJsonLd({ items }: { items: { name: string; item?: string }[] }) {
   const data = {
@@ -75,11 +76,13 @@ export function GasStationJsonLd({ station }: { station: StationWithPrice }) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'GasStation',
-    name: station.name,
+    name: nazevStanice(station.name),
+    ...(station.brand && !jeNezavisla(station.brand) && { brand: { '@type': 'Brand', name: nazevSite(station.brand) } }),
     address: {
       '@type': 'PostalAddress',
-      streetAddress: station.address,
-      addressLocality: station.city,
+      ...(station.address && !station.address.startsWith('GPS') && { streetAddress: station.address }),
+      // U většiny stanic data znají jen kraj; ten nepatří do addressLocality.
+      ...(!jeKraj(station.city) && { addressLocality: station.city }),
       addressRegion: station.region,
       addressCountry: 'CZ',
     },
@@ -90,7 +93,8 @@ export function GasStationJsonLd({ station }: { station: StationWithPrice }) {
     },
     openingHours: station.opening_hours,
     url: `https://benzinmapa.cz/stanice/${station.id}`,
-    ...(station.price?.natural_95 && {
+    // Offer jen u ceny nahlášené řidiči; odhad podle značky není nabídka stanice.
+    ...(station.price?.source === 'mbenzin.cz' && station.price?.natural_95 && {
       offers: [
         {
           '@type': 'Offer',
@@ -121,7 +125,7 @@ export function CityPageJsonLd({ city, stations }: { city: string; stations: Sta
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: `Nejlevnější benzín ${city}`,
-    description: `Seznam nejlevnějších čerpacích stanic s cenami pohonných hmot v ${city}`,
+    description: `Seznam čerpacích stanic s cenami pohonných hmot ${vMiste(city)}`,
     numberOfItems: stations.length,
     ...(cheapest && {
       itemListElement: stations.slice(0, 5).map((s, i) => ({

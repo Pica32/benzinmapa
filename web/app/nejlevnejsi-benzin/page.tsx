@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const avg = stats?.averages.natural_95;
   return {
-    title: `Nejlevnější benzín Natural 95 v ČR dnes – ${today} | BenzinMapa`,
+    title: `Nejlevnější benzín Natural 95 v ČR dnes – ${today}`,
     description: `Kde je dnes nejlevnější benzín Natural 95 v ČR?${avg ? ` Průměr dnes: ${formatPrice(avg)}/l.` : ''} Přehled ${stats?.total_stations ?? '2400'}+ čerpacích stanic, mapa, filtry. Aktualizováno každých 6 hodin.`,
     alternates: { canonical: 'https://benzinmapa.cz/nejlevnejsi-benzin/' },
     keywords: ['nejlevnější benzín', 'benzín cena dnes', 'levný benzín', 'natural 95 cena', 'ceny benzínu čerpací stanice', 'kde natankovat levně', 'benzín ČR dnes', 'nejlevnější natural 95'],

@@ -20,7 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const brand = BRAND_PAGES.find(b => b.slug === slug);
   if (!brand) return { title: 'Značka nenalezena' };
 
-  const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const stations = getStationsByBrand(brand);
   const withPrice = stations.filter(s => s.price?.natural_95);
   const avg95 = withPrice.length
@@ -28,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : null;
 
   return {
-    title: `${brand.fullName} ceny benzínu a nafty dnes – ${today} | BenzinMapa`,
+    title: `${brand.fullName}: ceny benzínu a nafty dnes`,
     description: `Aktuální ceny pohonných hmot na čerpacích stanicích ${brand.fullName} v ČR.${avg95 ? ` Průměrná cena Natural 95: ${formatPrice(avg95)}/l.` : ''} Přehled ${stations.length} stanic, srovnání s průměrem, mapa.`,
     alternates: { canonical: `https://benzinmapa.cz/znacka/${slug}/` },
     keywords: [

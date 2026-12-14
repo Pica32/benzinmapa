@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const avg95 = stats?.averages.natural_95;
   const avgNafta = stats?.averages.nafta;
   return {
-    title: 'Benzín vs nafta – co je levnější a výhodnější? 2026 | BenzinMapa',
+    title: 'Benzín vs nafta – co je levnější a výhodnější? 2026',
     description: `Detailní srovnání benzínu a nafty v ČR. ${avg95 ? `Natural 95 dnes: ${formatPrice(avg95)}/l` : 'Aktuální ceny'}${avgNafta ? `, nafta: ${formatPrice(avgNafta)}/l.` : '.'} Kdy se vyplatí diesel? Náklady na km, spotřeba, daně.`,
     alternates: { canonical: 'https://benzinmapa.cz/benzin-vs-nafta/' },
     keywords: [

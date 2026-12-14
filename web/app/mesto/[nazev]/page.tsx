@@ -7,6 +7,10 @@ import CheapestTable from '@/components/CheapestTable';
 import AffiliateBanners from '@/components/AffiliateBanners';
 import Link from 'next/link';
 import { MapPin, TrendingDown, Info, Fuel } from 'lucide-react';
+import { vMiste, vOkoli } from '@/lib/cz-lokality';
+
+/** 1 čerpací stanice, 2–4 čerpací stanice, 0 a 5+ čerpacích stanic */
+const pocetStanic = (n: number) => `${n} ${n >= 1 && n <= 4 ? 'čerpací stanice' : 'čerpacích stanic'}`;
 
 export const revalidate = 21600;
 
@@ -21,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city = CITIES.find(c => c.slug === nazev);
   if (!city) return { title: 'Město nenalezeno' };
 
-  const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
   const stations = getStationsByCity(city.name);
   const real = stations.filter(s => s.price?.source === 'mbenzin.cz');
   const cheapest95 = real.filter(s => s.price?.natural_95).sort((a, b) => (a.price!.natural_95 ?? 999) - (b.price!.natural_95 ?? 999))[0];
@@ -33,12 +36,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ].filter(Boolean).join(', ');
 
   return {
-    title: `Nejlevnější benzín ${city.name} dnes – ${today} | Ceny paliv`,
-    description: `Aktuální ceny pohonných hmot v ${city.name} – ${stations.length} čerpacích stanic. ${priceStr ? priceStr + '.' : ''} Interaktivní mapa, filtry podle značky, navigace. Aktualizováno každých 6 hodin.`,
+    // layout.tsx přidává „ – BenzinMapa“; celý titulek do 60 znaků.
+    title: [`Ceny benzínu a nafty ${vMiste(city.name)} dnes`, `Ceny benzínu a nafty ${vMiste(city.name)}`, `Ceny paliv ${vMiste(city.name)}`]
+      .find(t => t.length <= 47) ?? `Ceny paliv ${vMiste(city.name)}`,
+    description: `${pocetStanic(stations.length)} ${vMiste(city.name)} a okolí na mapě${real.length > 0 ? `, u ${real.length} je cena nahlášená řidiči` : ''}.${priceStr ? ' ' + priceStr + '.' : ''} Navigace a filtry podle značky.`,
     alternates: { canonical: `https://benzinmapa.cz/mesto/${nazev}/` },
     openGraph: {
-      title: `Nejlevnější benzín ${city.name} – ceny dnes`,
-      description: `Srovnání cen pohonných hmot v ${city.name}. ${priceStr ? priceStr + '. ' : ''}Mapa a přehled ${stations.length} čerpacích stanic.`,
+      title: `Ceny benzínu a nafty ${vMiste(city.name)}`,
+      description: `Srovnání cen pohonných hmot ${vMiste(city.name)}. ${priceStr ? priceStr + '. ' : ''}Mapa a přehled: ${pocetStanic(stations.length)}.`,
       type: 'website',
       url: `https://benzinmapa.cz/mesto/${nazev}/`,
     },
@@ -79,7 +84,6 @@ export default async function MestoPage({ params }: Props) {
 
   const allStations = getStationsByCity(city.name);
   const stats = getStats();
-  const today = new Date().toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
 
   // Statistiky pro město
   const real = allStations.filter(s => s.price?.source === 'mbenzin.cz');
@@ -110,12 +114,12 @@ export default async function MestoPage({ params }: Props) {
   const nearbyCity = CITIES.filter(c => c.slug !== nazev).slice(0, 8);
 
   const faqs = [
-    { q: `Kde je dnes nejlevnější benzín v ${city.name}?`, a: `Nejlevnější Natural 95 v ${city.name} najdete v tabulce níže – seřazené od nejlevnější čerpačky. Data aktualizujeme každých 6 hodin z ověřeného zdroje.${min95 ? ` Aktuálně nejnižší cena v ${city.name}: ${min95.toFixed(2).replace('.', ',')} Kč/l.` : ''}` },
-    { q: `Kolik stojí benzín v ${city.name} dnes?`, a: `${avg95 ? `Průměrná cena Natural 95 v ${city.name} je dnes ${avg95.toFixed(2).replace('.', ',')} Kč/l` : `Průměrná cena Natural 95 v ČR je ${natAvg95?.toFixed(2).replace('.', ',')} Kč/l`}. ${natAvg95 && avg95 ? `Národní průměr je ${natAvg95.toFixed(2).replace('.', ',')} Kč/l – ${city.name} je ${diffVsNat && diffVsNat > 0 ? 'dražší' : 'levnější'} o ${Math.abs(diffVsNat ?? 0).toFixed(2).replace('.', ',')} Kč/l.` : ''}` },
-    { q: `Kde je nejlevnější nafta v ${city.name}?`, a: `${minNafta ? `Nejlevnější nafta v ${city.name} začíná na ${minNafta.toFixed(2).replace('.', ',')} Kč/l. Průměr v ${city.name}: ${avgNafta?.toFixed(2).replace('.', ',')} Kč/l.` : `Aktuální ceny nafty v ${city.name} jsou v tabulce níže.`} Nafta je v ČR od dubna 2026 regulována stropem 44,15 Kč/l.` },
-    { q: `Která čerpací stanice je v ${city.name} nejlevnější?`, a: `Pořadí stanic se mění s každou aktualizací cen. Použijte tabulku nebo interaktivní mapu níže – zelená barva označuje nejlevnější stanice (spodních 20 % cen), červená nejdražší. Obecně nejlevnější bývají nezávislé sítě a supermarketové čerpačky.` },
-    { q: `Jsou dálniční čerpačky v okolí ${city.name} dražší?`, a: `Ano. Čerpací stanice přímo u dálničních sjezdů bývají o 1,5–2,5 Kč/l dražší než průměr v ${city.name}. Doporučujeme zatankovat předem ve městě – naše mapa zobrazí nejbližší levnou pumpu na trase.` },
-    { q: `Jaká je maximální přípustná cena benzínu v ČR?`, a: `Ministerstvo financí ČR stanovuje maximální přípustné maloobchodní ceny: Natural 95 max. 42,79 Kč/l, nafta max. 44,15 Kč/l. Žádná čerpační stanice v ČR včetně stanic v ${city.name} nesmí tyto limity překročit.` },
+    { q: `Kde je dnes nejlevnější benzín ${vMiste(city.name)}?`, a: `Nejlevnější Natural 95 ${vMiste(city.name)} najdete v tabulce níže – seřazené od nejlevnější čerpačky. Data aktualizujeme každých 6 hodin z ověřeného zdroje.${min95 ? ` Aktuálně nejnižší cena ${vMiste(city.name)}: ${min95.toFixed(2).replace('.', ',')} Kč/l.` : ''}` },
+    { q: `Kolik stojí benzín ${vMiste(city.name)} dnes?`, a: `${avg95 ? `Průměrná cena Natural 95 ${vMiste(city.name)} je dnes ${avg95.toFixed(2).replace('.', ',')} Kč/l` : `Průměrná cena Natural 95 v ČR je ${natAvg95?.toFixed(2).replace('.', ',')} Kč/l`}. ${natAvg95 && avg95 ? `Národní průměr je ${natAvg95.toFixed(2).replace('.', ',')} Kč/l – ${city.name} je ${diffVsNat && diffVsNat > 0 ? 'dražší' : 'levnější'} o ${Math.abs(diffVsNat ?? 0).toFixed(2).replace('.', ',')} Kč/l.` : ''}` },
+    { q: `Kde je nejlevnější nafta ${vMiste(city.name)}?`, a: `${minNafta ? `Nejlevnější nafta ${vMiste(city.name)} začíná na ${minNafta.toFixed(2).replace('.', ',')} Kč/l. Průměr ${vMiste(city.name)}: ${avgNafta?.toFixed(2).replace('.', ',')} Kč/l.` : `Aktuální ceny nafty ${vMiste(city.name)} jsou v tabulce níže.`} Nafta je v ČR od dubna 2026 regulována stropem 44,15 Kč/l.` },
+    { q: `Která čerpací stanice je ${vMiste(city.name)} nejlevnější?`, a: `Pořadí stanic se mění s každou aktualizací cen. Použijte tabulku nebo interaktivní mapu níže – zelená barva označuje nejlevnější stanice (spodních 20 % cen), červená nejdražší. Obecně nejlevnější bývají nezávislé sítě a supermarketové čerpačky.` },
+    { q: `Jsou dálniční čerpačky ${vOkoli(city.name)} dražší?`, a: `Ano. Čerpací stanice přímo u dálničních sjezdů bývají o 1,5–2,5 Kč/l dražší než průměr ${vMiste(city.name)}. Doporučujeme zatankovat předem ve městě – naše mapa zobrazí nejbližší levnou pumpu na trase.` },
+    { q: `Jaká je maximální přípustná cena benzínu v ČR?`, a: `Ministerstvo financí ČR stanovuje maximální přípustné maloobchodní ceny: Natural 95 max. 42,79 Kč/l, nafta max. 44,15 Kč/l. Žádná čerpační stanice v ČR včetně stanic ${vMiste(city.name)} nesmí tyto limity překročit.` },
   ];
 
   return (
@@ -139,10 +143,10 @@ export default async function MestoPage({ params }: Props) {
         <div className="mb-6">
           <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-2 flex items-center gap-2">
             <MapPin className="text-green-600 flex-shrink-0" size={28} />
-            Nejlevnější benzín {city.name} – {today}
+            Nejlevnější benzín a nafta {vMiste(city.name)}
           </h1>
           <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-            Aktuální ceny pohonných hmot na <strong>{allStations.length} čerpacích stanicích</strong> v {city.name}.
+            Aktuální ceny pohonných hmot na <strong>{allStations.length} čerpacích stanicích</strong> {vMiste(city.name)}.
             {real.length > 0 && ` ${real.length} stanic má ověřenou cenu z reálného zdroje.`}
             {' '}Interaktivní mapa, filtry podle značky a přehled nejlevnějších čerpacích stanic vám ušetří až 4 Kč na litru.
           </p>
@@ -198,7 +202,7 @@ export default async function MestoPage({ params }: Props) {
             <MapPin size={18} className="text-green-600" /> Interaktivní mapa čerpacích stanic – {city.name}
           </h2>
           <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
-            Na mapě jsou barevně označeny všechny čerpací stanice v {city.name} a okolí.
+            Na mapě jsou barevně označeny všechny čerpací stanice {vMiste(city.name)} a okolí.
             <strong className="text-green-700 dark:text-green-400"> Zelená</strong> = nejlevnější (spodních 20 %),
             <strong className="text-amber-600"> oranžová</strong> = průměr,
             <strong className="text-red-600"> červená</strong> = nejdražší.
@@ -223,7 +227,7 @@ export default async function MestoPage({ params }: Props) {
             <h2 className="text-sm font-bold text-gray-800 dark:text-white">Stát reguluje maximální ceny pohonných hmot</h2>
           </div>
           <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
-            Ministerstvo financí ČR stanovilo maximální přípustné maloobchodní ceny. Žádná čerpační stanice v {city.name} ani v celé ČR nesmí tyto limity překročit.
+            Ministerstvo financí ČR stanovilo maximální přípustné maloobchodní ceny. Žádná čerpační stanice {vMiste(city.name)} ani v celé ČR nesmí tyto limity překročit.
           </p>
           <div className="flex flex-wrap gap-4">
             <div>
@@ -244,7 +248,7 @@ export default async function MestoPage({ params }: Props) {
         {topBrands.length > 0 && (
           <section className="mb-8">
             <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-              <Fuel size={18} className="text-green-600" /> Značky čerpacích stanic v {city.name}
+              <Fuel size={18} className="text-green-600" /> Značky čerpacích stanic {vMiste(city.name)}
             </h2>
             <div className="flex flex-wrap gap-2 mb-3">
               {topBrands.map(([brand, count]) => (
@@ -264,22 +268,22 @@ export default async function MestoPage({ params }: Props) {
         {/* SEO textový obsah */}
         <section className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 mb-8 shadow-sm">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
-            Ceny benzínu a nafty v {city.name} – jak ušetřit při tankování
+            Ceny benzínu a nafty {vMiste(city.name)} – jak ušetřit při tankování
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Ceny pohonných hmot v {city.name} se aktualizují každých 6 hodin. Sledujeme
+            Ceny pohonných hmot {vMiste(city.name)} se aktualizují každých 6 hodin. Sledujeme
             {' '}{allStations.length} čerpacích stanic a zobrazujeme pouze ověřené ceny z reálného zdroje.
             Interaktivní mapa umožňuje rychle najít nejlevnější stanici na vaší trase — bez nutnosti
             registrace a zdarma.
           </p>
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Rozdíl mezi nejlevnější a nejdražší čerpačkou v {city.name} bývá <strong>2–5 Kč/l</strong>.
+            Rozdíl mezi nejlevnější a nejdražší čerpačkou {vMiste(city.name)} bývá <strong>2–5 Kč/l</strong>.
             Při tankování 50 litrů to znamená úsporu až <strong>250 Kč za jedno tankování</strong>.
             Při průměrném tankování 2× měsíčně a ročním nájezdu 15 000 km ušetříte výběrem nejlevnější
             stanice {avg95 && max95 ? `přibližně ${Math.round((max95 - avg95) * 15000 / 100 * 7 / 100)} Kč` : 'tisíce korun'} ročně.
           </p>
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-            Ceny benzínu v {city.name} jsou ovlivněny světovou cenou ropy Brent, kurzem CZK/USD,
+            Ceny benzínu {vMiste(city.name)} jsou ovlivněny světovou cenou ropy Brent, kurzem CZK/USD,
             spotřební daní (12,84 Kč/l u Natural 95) a maržemi jednotlivých provozovatelů.
             Velké sítě jako Shell nebo OMV mají zpravidla o 1–2,5 Kč vyšší cenu než nezávislé stanice.
             Ministerstvo financí ČR stanovuje maximální přípustné ceny, které nesmí žádná stanice překročit.
@@ -293,7 +297,7 @@ export default async function MestoPage({ params }: Props) {
             <Link href="/vyvoj-ceny/" className="text-green-700 dark:text-green-400 hover:underline">
               vývoj cen pohonných hmot za 90 dní
             </Link>.
-            Aktuální ceny nafty v {city.name} a celé ČR sledujte na stránce{' '}
+            Aktuální ceny nafty {vMiste(city.name)} a celé ČR sledujte na stránce{' '}
             <Link href="/nejlevnejsi-nafta/" className="text-green-700 dark:text-green-400 hover:underline">
               nejlevnější nafta v ČR
             </Link>.
@@ -303,7 +307,7 @@ export default async function MestoPage({ params }: Props) {
         {/* FAQ */}
         <section className="mb-8">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-            Časté dotazy – benzín a nafta v {city.name}
+            Časté dotazy – benzín a nafta {vMiste(city.name)}
           </h2>
           <div className="space-y-3">
             {faqs.map(({ q, a }) => (

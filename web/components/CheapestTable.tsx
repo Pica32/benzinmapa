@@ -1,3 +1,4 @@
+import { vMiste } from '@/lib/cz-lokality';
 import { StationWithPrice, FuelType, FUEL_LABELS } from '@/types';
 import { formatPrice } from '@/lib/data';
 import Link from 'next/link';
@@ -26,7 +27,7 @@ export default function CheapestTable({ stations, fuelType, city }: Props) {
     <section>
       <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 dark:text-white mb-4">
         <TrendingDown className="text-green-600" size={22} />
-        Nejlevnější {FUEL_LABELS[fuelType]}{city ? ` v ${city}` : ' v ČR'} dnes
+        Nejlevnější {FUEL_LABELS[fuelType]}{city ? ` ${vMiste(city)}` : ' v ČR'} dnes
       </h2>
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden border border-gray-200 dark:border-gray-700">
         <table className="w-full text-sm">
